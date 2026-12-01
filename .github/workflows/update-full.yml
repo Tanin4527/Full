@@ -1,0 +1,41 @@
+name: Update Full archive (weekly)
+
+# Runs on GitHub's servers, Mondays 03:00 Asia/Shanghai.
+# Public repo: standard GitHub Actions runners are free.
+
+on:
+  schedule:
+    # Mondays 03:00 Asia/Shanghai = Sundays 19:00 UTC
+    - cron: "0 19 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Refresh the upstream mirror (tarballs)
+        run: python3 scripts/update_full.py
+
+      - name: Regenerate the archive index
+        run: python3 scripts/gen_index.py
+
+      - name: Commit if changed
+        run: |
+          if git diff --quiet; then
+            echo "No changes this week."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- . ':(exclude).github'
+          git commit -m "chore: weekly archive update ($(date -u +%F))"
+          git push
